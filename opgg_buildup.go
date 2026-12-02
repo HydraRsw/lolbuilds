@@ -33,6 +33,7 @@ func (t *tftService) opggActions(html []byte) (map[string]string, error) {
 		return actionIDs, nil
 	}
 	srcs := scriptSrcRe.FindAllSubmatch(html, -1)
+	ids := map[string]string{}
 	// the comps code is usually in one of the last chunks: search from the end
 	for i := len(srcs) - 1; i >= 0; i-- {
 		u := string(srcs[i][1])
@@ -43,18 +44,19 @@ func (t *tftService) opggActions(html []byte) (map[string]string, error) {
 		if err != nil {
 			continue
 		}
-		if ms := actionRe.FindAllSubmatch(b, -1); len(ms) > 0 {
-			ids := map[string]string{}
-			for _, m := range ms {
-				ids[string(m[2])] = string(m[1])
-			}
-			if ids["getTftCompBuildUpAction"] != "" {
-				actionIDs, actionIDsAt = ids, time.Now()
-				return ids, nil
-			}
+		for _, m := range actionRe.FindAllSubmatch(b, -1) {
+			ids[string(m[2])] = string(m[1])
+		}
+		// the actions can live in different chunks: stop once the ones we use are known
+		if ids["getTftCompBuildUpAction"] != "" && ids["getTftCompDetailAction"] != "" {
+			break
 		}
 	}
-	return nil, fmt.Errorf("OP.GG comp actions not found in %d scripts", len(srcs))
+	if ids["getTftCompBuildUpAction"] == "" {
+		return nil, fmt.Errorf("OP.GG comp actions not found in %d scripts", len(srcs))
+	}
+	actionIDs, actionIDsAt = ids, time.Now()
+	return ids, nil
 }
 
 // callAction posts to an OP.GG server action and returns its parsed reply rows
@@ -77,6 +79,45 @@ func (t *tftService) callAction(id string, arg map[string]any) (rsc, map[string]
 		}
 	}
 	return nil, nil, fmt.Errorf("unexpected action reply")
+}
+
+// pageTier: the rank filter the comps page was built with ("ALL", "PLATINUM+", ...).
+func pageTier(r rsc) string {
+	tier := ""
+	var walk func(v any, depth int) bool
+	walk = func(v any, depth int) bool {
+		if depth > 30 {
+			return false
+		}
+		switch x := v.(type) {
+		case map[string]any:
+			if f, ok := x["filters"].(map[string]any); ok && x["generation"] != nil {
+				tier = str(f["tier"])
+				return true
+			}
+			for _, c := range x {
+				if walk(c, depth+1) {
+					return true
+				}
+			}
+		case []any:
+			for _, c := range x {
+				if walk(c, depth+1) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, row := range r {
+		if walk(row, 0) {
+			break
+		}
+	}
+	if tier == "" {
+		tier = "PLATINUM+"
+	}
+	return tier
 }
 
 // pageGeneration finds {"filters":{...},"generation":{...}} in the comps page.
@@ -203,7 +244,9 @@ func (t *tftService) addBuildUps(html []byte, decks []map[string]any) (int, erro
 		return 0, err
 	}
 	id, detailID := ids["getTftCompBuildUpAction"], ids["getTftCompDetailAction"]
-	gen, region, window := pageGeneration(parseRSC(html))
+	pr := parseRSC(html)
+	gen, region, window := pageGeneration(pr)
+	tier := pageTier(pr)
 	if gen == nil {
 		return 0, fmt.Errorf("generation not found")
 	}
@@ -244,7 +287,7 @@ func (t *tftService) addBuildUps(html []byte, decks []map[string]any) (int, erro
 			}
 			mu.Unlock()
 			if detailID != "" {
-				g, err := t.fetchGuide(detailID, str(d["id"]), gen, region, window)
+				g, err := t.fetchGuide(detailID, str(d["id"]), gen, region, tier, window)
 				if err != nil {
 					log.Printf("op.gg detail %s: %v", str(d["id"]), err)
 				}

@@ -85,6 +85,50 @@ func (t *tftService) buildOpggStatic(lang string) ([]byte, error) {
 			map[string]any{"name": str(ab["name"]), "desc": str(ab["description"]), "vars": map[string]any{}}})
 	}
 
+	// champions not used by any comp: from the page's champion search list
+	have := map[string]bool{}
+	for _, c := range champs {
+		have[c.APIName] = true
+	}
+	var walk func(v any, depth int) bool
+	walk = func(v any, depth int) bool {
+		if depth > 40 {
+			return false
+		}
+		switch x := v.(type) {
+		case map[string]any:
+			if list, ok := r.val(x["champions"]).([]any); ok && x["comps"] != nil && x["generation"] != nil {
+				for _, cv := range list {
+					c := mapOf(r.val(cv))
+					k := str(c["key"])
+					if !strings.HasPrefix(k, "DA_") && !strings.HasPrefix(k, "TFT") || have[k] || num(c["cost"]) <= 0 {
+						continue
+					}
+					have[k] = true
+					champs = append(champs, champOut{k, str(c["name"]), int(num(c["cost"])), nil, str(c["imageUrl"]), map[string]any{"name": "", "desc": "", "vars": map[string]any{}}})
+				}
+				return true
+			}
+			for _, c := range x {
+				if walk(c, depth+1) {
+					return true
+				}
+			}
+		case []any:
+			for _, c := range x {
+				if walk(c, depth+1) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, row := range r {
+		if walk(row, 0) {
+			break
+		}
+	}
+
 	type traitOut struct {
 		APIName string `json:"apiName"`
 		Name    string `json:"name"`

@@ -6,8 +6,8 @@ import "time"
 // parts the app shows: final-board variants, situational units, the level-up
 // timeline (stage, rolls and common units per level), item priority per unit
 // and the key components.
-func (t *tftService) fetchGuide(actionID, deckID string, gen map[string]any, region string, window any) (map[string]any, error) {
-	r, data, err := t.callAction(actionID, map[string]any{"deckId": deckID, "generation": gen, "region": region, "tier": "PLATINUM+", "window": window, "locale": "en"})
+func (t *tftService) fetchGuide(actionID, deckID string, gen map[string]any, region, tier string, window any) (map[string]any, error) {
+	r, data, err := t.callAction(actionID, map[string]any{"deckId": deckID, "generation": gen, "region": region, "tier": tier, "window": window, "locale": "en"})
 	if err != nil {
 		return nil, err
 	}
