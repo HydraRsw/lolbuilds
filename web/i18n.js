@@ -231,6 +231,7 @@ const EN = {
   'Radiantes': 'Radiant',
   'Apoyo': 'Support',
   'Otros': 'Other',
+  'Probabilidades del Set {s}: Riot puede ajustarlas en el set nuevo.': 'Set {s} odds: Riot may adjust them in the new set.',
   'Solo con {name}': 'Only with {name}', 'Requiere {name}': 'Requires {name}', 'Requisito': 'Requirement',
   'Esta compo solo rinde si consigues este aumento.': 'This comp only performs if you get this augment.',
   'Esta compo necesita este emblema para ser buena.': 'This comp needs this emblem to be good.',

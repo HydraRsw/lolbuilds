@@ -34,6 +34,8 @@ Pestaña **TFT**: composiciones meta (OP.GG) con tier, Top 4 y posición promedi
 - **Nivel:** cuándo subir de nivel según la compo (reroll o subida rápida), interés, probabilidades de la tienda del Set 18 y calculadora de roleo.
 - **Historial** (app de PC): tus últimas partidas de TFT leídas del cliente.
 
+**Sets nuevos:** cuando sale un set, la app lo detecta sola: toma las compos del set nuevo de OP.GG y, si CommunityDragon todavía no publica sus datos (desde el cliente independiente de TFT puede tardar o no llegar), arma campeones, sinergias, objetos y aumentos desde OP.GG.
+
 **Cliente:** detecta el cliente de LoL y el nuevo cliente independiente de TFT (parche 18.6). Si no lo detecta: Ajustes → *Diagnóstico* (y opcionalmente elige la carpeta del cliente).
 
 Además: campeones con objetos ideales (BIS), tier list de objetos con recetas, emblemas y artefactos, y sinergias con el rendimiento de cada umbral (MetaTFT).

@@ -39,10 +39,7 @@ func exportTFT(dir string) error {
 	write("tft-augs.json", b, err)
 
 	for _, lang := range []string{"es_mx", "en_us"} {
-		raw, err := p.download(cdragonTFT+lang+".json", nil)
-		if err == nil {
-			raw, err = compactTFT(raw)
-		}
+		raw, err := t.produceStatic(lang, true)
 		write("tft-static-"+lang+".json", raw, err)
 	}
 

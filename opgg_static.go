@@ -1,0 +1,200 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// New TFT sets: since the standalone TFT client (Set 19) the game data is no
+// longer in League's files, so CommunityDragon can lag behind or never get it.
+// OP.GG's comps page carries the current set's champions, traits and items as
+// lookup tables, and its augments page the augments. When OP.GG is on a newer
+// set than CommunityDragon, the app builds its static data from those pages.
+
+var levelPrefixRe = regexp.MustCompile(`^\s*\(\d+\)\s*`)
+
+func opggLangPath(lang string) string {
+	if lang == "en_us" {
+		return "en"
+	}
+	return "es"
+}
+
+// opggCurrentStatic returns static data built from OP.GG for lang, and the set number.
+func (t *tftService) opggCurrentStatic(lang string, force bool) ([]byte, int, error) {
+	b, err := t.p.cached("tft:opgg-static:v1:"+lang, 3*time.Hour, force, true, func() ([]byte, error) {
+		return t.buildOpggStatic(lang)
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	var head struct {
+		Set int `json:"set"`
+	}
+	_ = json.Unmarshal(b, &head)
+	return b, head.Set, nil
+}
+
+func (t *tftService) buildOpggStatic(lang string) ([]byte, error) {
+	lp := opggLangPath(lang)
+	al := map[string]string{"Accept": "text/html", "Accept-Language": map[string]string{"es": "es-MX,es;q=0.9", "en": "en-US,en;q=0.9"}[lp]}
+	html, err := t.p.download("https://op.gg/"+lp+"/tft/meta-trends/comps", al)
+	if err != nil {
+		return nil, err
+	}
+	r := parseRSC(html)
+	tb := r.findTables()
+	gen, _, _ := pageGeneration(r)
+	if tb == nil || gen == nil {
+		return nil, fmt.Errorf("OP.GG tables not found")
+	}
+	set := int(num(gen["set"]))
+
+	traitName := func(v any) string { return str(tb.at(tb.traits, v)["name"]) }
+
+	type champOut struct {
+		APIName string         `json:"apiName"`
+		Name    string         `json:"name"`
+		Cost    int            `json:"cost"`
+		Traits  []string       `json:"traits"`
+		Icon    string         `json:"icon"`
+		Ability map[string]any `json:"ability"`
+	}
+	var champs []champOut
+	for _, cv := range tb.champions {
+		c := mapOf(r.val(cv))
+		if c == nil || str(c["key"]) == "" {
+			continue
+		}
+		var traits []string
+		for _, tv := range asList(r.val(c["traits"])) {
+			tr := mapOf(r.val(tv))
+			n := traitName(tr["trait"])
+			if n == "" {
+				n = str(tr["name"])
+			}
+			if n != "" {
+				traits = append(traits, n)
+			}
+		}
+		ab := mapOf(r.val(c["ability"]))
+		champs = append(champs, champOut{str(c["key"]), str(c["name"]), int(num(c["cost"])), traits, str(c["imageUrl"]),
+			map[string]any{"name": str(ab["name"]), "desc": str(ab["description"]), "vars": map[string]any{}}})
+	}
+
+	type traitOut struct {
+		APIName string `json:"apiName"`
+		Name    string `json:"name"`
+		Desc    string `json:"desc"`
+		Icon    string `json:"icon"`
+		Effects any    `json:"effects"`
+	}
+	var traits []traitOut
+	for _, tv := range tb.traits {
+		tr := mapOf(r.val(tv))
+		if tr == nil || str(tr["key"]) == "" {
+			continue
+		}
+		levels := asList(r.val(tr["levels"]))
+		desc := str(tr["description"])
+		var effects []map[string]any
+		for i, lv := range levels {
+			l := mapOf(r.val(lv))
+			min := int(num(l["count"]))
+			max := 25000
+			if i+1 < len(levels) {
+				max = int(num(mapOf(r.val(levels[i+1]))["count"])) - 1
+			}
+			effects = append(effects, map[string]any{"minUnits": min, "maxUnits": max, "style": num(l["style"]), "variables": map[string]any{}})
+			desc += "<row>" + levelPrefixRe.ReplaceAllString(str(l["description"]), "")
+		}
+		traits = append(traits, traitOut{str(tr["key"]), str(tr["name"]), desc, str(tr["imageUrl"]), effects})
+	}
+
+	type itemOut struct {
+		APIName     string   `json:"apiName"`
+		Name        string   `json:"name"`
+		Desc        string   `json:"desc"`
+		Icon        string   `json:"icon"`
+		Composition []string `json:"composition,omitempty"`
+		Tags        []string `json:"tags,omitempty"`
+	}
+	var items []itemOut
+	seen := map[string]bool{}
+	addItem := func(m map[string]any) {
+		k := str(m["key"])
+		if k == "" || seen[k] {
+			return
+		}
+		seen[k] = true
+		var comp []string
+		for _, c := range asList(r.val(m["components"])) {
+			if s := str(r.val(c)); s != "" {
+				comp = append(comp, s)
+			}
+		}
+		var tags []string
+		if c := str(m["category"]); c != "" {
+			tags = []string{c}
+		}
+		items = append(items, itemOut{k, str(m["name"]), str(m["description"]), str(m["imageUrl"]), comp, tags})
+	}
+	for _, iv := range tb.items {
+		it := mapOf(r.val(iv))
+		if it == nil {
+			continue
+		}
+		for _, cv := range asList(r.val(it["componentItems"])) {
+			addItem(mapOf(r.val(cv)))
+		}
+		addItem(it)
+	}
+
+	// augments page (names, descriptions, icons)
+	type augOut struct {
+		APIName string `json:"apiName"`
+		Name    string `json:"name"`
+		Desc    string `json:"desc"`
+		Icon    string `json:"icon"`
+		Tier    string `json:"tier,omitempty"`
+	}
+	var augs []augOut
+	if ah, err := t.p.download("https://op.gg/"+lp+"/tft/meta-trends/augments", al); err == nil {
+		ar := parseRSC(ah)
+		got := map[string]bool{}
+		var walk func(v any, depth int)
+		walk = func(v any, depth int) {
+			if depth > 40 {
+				return
+			}
+			switch x := v.(type) {
+			case map[string]any:
+				k := str(x["apiName"])
+				if k == "" {
+					k = str(x["key"])
+				}
+				if k != "" && x["tier"] != nil && str(x["name"]) != "" && strings.Contains(str(x["imageUrl"]), "augment") && !got[k] {
+					got[k] = true
+					augs = append(augs, augOut{k, str(x["name"]), str(ar.val(x["description"])), str(x["imageUrl"]), str(x["tier"])})
+				}
+				for _, c := range x {
+					walk(c, depth+1)
+				}
+			case []any:
+				for _, c := range x {
+					walk(c, depth+1)
+				}
+			}
+		}
+		for _, row := range ar {
+			walk(row, 0)
+		}
+	}
+	return json.Marshal(map[string]any{
+		"set": set, "setName": fmt.Sprintf("Set%d", set), "source": "op.gg",
+		"champions": champs, "traits": traits, "items": items, "augments": augs,
+	})
+}

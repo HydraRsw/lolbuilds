@@ -33,6 +33,13 @@ function tftLoadComps() {
   return tftCompsP ??= tftJSON('/api/tft/comps', Date.now() < S.freshUntil).then(j => {
     T.comps = j.decks || [];
     T.itemCats = j.itemCats || {};
+    // new set: the comps already are, but the cached champions/traits/items may not be
+    if (j.set && T.st?.set && j.set > T.st.set && !tftLoadComps._setRetry) {
+      tftLoadComps._setRetry = true;
+      tftStaticP = null;
+      tftJSON('/api/tft/static?lang=' + DATA_LOC.cd, true).then(() => { tftStaticP = null; return tftLoadStatic(); })
+        .then(() => { if (typeof route === 'function' && /^#\/tft/.test(location.hash)) route(); else if (typeof renderOv === 'function') renderOv(); }).catch(() => { });
+    }
     for (const d of T.comps) for (const u of d.units || []) if (u.meta) { u.meta.imageUrl = IMG(u.meta.imageUrl); T.metaUnit[u.key] = u.meta; }
     for (const d of T.comps) fillMissingBoards(d, T.comps);
     // list cached by an older version: the app rebuilds it in the background; fetch it again shortly

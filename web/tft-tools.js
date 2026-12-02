@@ -10,7 +10,15 @@ const TFT_ODDS = { // level -> % per shop slot for 1..5 cost
   1: [100, 0, 0, 0, 0], 2: [100, 0, 0, 0, 0], 3: [75, 25, 0, 0, 0], 4: [55, 30, 15, 0, 0], 5: [45, 33, 20, 2, 0],
   6: [30, 40, 25, 5, 0], 7: [16, 30, 43, 10, 1], 8: [15, 20, 32, 30, 3], 9: [10, 17, 25, 33, 15], 10: [5, 10, 20, 40, 25],
 };
-const TFT_POOL = [[30, 14], [25, 13], [18, 14], [10, 14], [9, 10]]; // copies per champion, champions per cost
+const TFT_ODDS_SET = 18; // set these odds/XP were checked for
+const TFT_POOL_BASE = [[30, 14], [25, 13], [18, 14], [10, 14], [9, 10]]; // copies per champion, champions per cost (Set 18)
+// champions per cost follow the current set's data (new sets change the roster)
+const TFT_POOL = new Proxy([], { get(_, i) {
+  const base = TFT_POOL_BASE[i];
+  if (!base || typeof i === 'symbol') return Reflect.get(TFT_POOL_BASE, i);
+  const n = (T.st?.champions || []).filter(c => c.cost === +i + 1).length;
+  return [base[0], n >= 5 ? n : base[1]];
+} });
 const TFT_XP = { 3: 2, 4: 6, 5: 10, 6: 20, 7: 36, 8: 60, 9: 68, 10: 68 }; // XP to reach that level from the previous one
 
 /* ---------- persisted tool state (per window) ---------- */
@@ -226,6 +234,7 @@ function levelToolHTML(deckId, compact) {
     <div class="tt-plan">${plan.rows.map(([s, t]) => `<div><b>${s}</b><span>${t}</span></div>`).join('')}</div>
     <p class="fine">${plan.tip}</p>
     <h5 class="tt-h">${L('Probabilidades de la tienda')}</h5>
+    ${(T.st?.set || 0) > TFT_ODDS_SET ? `<p class="fine">${L('Probabilidades del Set {s}: Riot puede ajustarlas en el set nuevo.', { s: TFT_ODDS_SET })}</p>` : ''}
     <table class="tt-odds"><thead><tr><th>${L('Nivel')}</th>${[1, 2, 3, 4, 5].map(c => `<th><span class="cost c${c}">${c}</span></th>`).join('')}</tr></thead>
       <tbody>${Object.entries(TFT_ODDS).filter(([l]) => !compact || l >= 3).map(([l, o]) => `<tr class="${+l === lvl ? 'on' : ''}" data-lvl="${l}"><td>${l}</td>${o.map(x => `<td>${x ? x + '%' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <h5 class="tt-h">${L('Calculadora de roleo')}</h5>

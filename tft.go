@@ -22,6 +22,7 @@ type tftService struct {
 	p         *proxy
 	catMu     sync.Mutex
 	itemCats  map[string]string // OP.GG item categories (core, emblem, artifact, radiant, support, ...)
+	set       int               // TFT set of the last comps list (OP.GG generation)
 	upgrading atomic.Bool
 }
 
@@ -96,9 +97,9 @@ func (t *tftService) produceComps() ([]byte, error) {
 		slimDeck(d)
 	}
 	t.catMu.Lock()
-	cats := t.itemCats
+	cats, set := t.itemCats, t.set
 	t.catMu.Unlock()
-	return json.Marshal(map[string]any{"schema": 3, "decks": decks, "source": source, "itemCats": cats, "fetchedAt": time.Now().Format(time.RFC3339)})
+	return json.Marshal(map[string]any{"schema": 3, "set": set, "decks": decks, "source": source, "itemCats": cats, "fetchedAt": time.Now().Format(time.RFC3339)})
 }
 
 // compsFromPage reads the deck list OP.GG embeds in its comps page.
@@ -187,6 +188,11 @@ func (t *tftService) compsFromPage() ([]map[string]any, error) {
 	}
 	for _, d := range list {
 		cleanupV2(d)
+	}
+	if g, _, _ := pageGeneration(parseRSC(html)); g != nil {
+		t.catMu.Lock()
+		t.set = int(num(g["set"]))
+		t.catMu.Unlock()
 	}
 	log.Printf("op.gg comps: generation %s, %d comps", bestRun, len(list))
 	// real boards per level (OP.GG "Progresión")
@@ -339,19 +345,41 @@ func (t *tftService) handleStatic(w http.ResponseWriter, r *http.Request) {
 	if lang != "en_us" {
 		lang = "es_mx"
 	}
-	src := cdragonTFT + lang + ".json"
-	b, err := t.p.cached("tft:static:v2:"+lang, 12*time.Hour, force, true, func() ([]byte, error) {
-		raw, err := t.p.cached(src, 12*time.Hour, force, false, func() ([]byte, error) { return t.p.download(src, nil) })
-		if err != nil {
-			return nil, err
-		}
-		return compactTFT(raw)
-	})
+	b, err := t.p.cached("tft:static:v3:"+lang, 3*time.Hour, force, true, func() ([]byte, error) { return t.produceStatic(lang, force) })
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	writeRawJSON(w, b)
+}
+
+// produceStatic: CommunityDragon's data for the newest set it has, or OP.GG's
+// when OP.GG is already on a newer set.
+func (t *tftService) produceStatic(lang string, force bool) ([]byte, error) {
+	src := cdragonTFT + lang + ".json"
+	{
+		cd, cdErr := func() ([]byte, error) {
+			raw, err := t.p.cached(src, 12*time.Hour, force, false, func() ([]byte, error) { return t.p.download(src, nil) })
+			if err != nil {
+				return nil, err
+			}
+			return compactTFT(raw)
+		}()
+		var head struct {
+			Set int `json:"set"`
+		}
+		if cdErr == nil {
+			_ = json.Unmarshal(cd, &head)
+		}
+		// a new set that CommunityDragon does not have yet: use OP.GG's data
+		if ob, oset, err := t.opggCurrentStatic(lang, force); err == nil && oset > head.Set {
+			log.Printf("tft static: set %d from OP.GG (CommunityDragon has set %d)", oset, head.Set)
+			return ob, nil
+		} else if err != nil && cdErr != nil {
+			return nil, cdErr
+		}
+		return cd, cdErr
+	}
 }
 
 func gameAsset(p string) string {

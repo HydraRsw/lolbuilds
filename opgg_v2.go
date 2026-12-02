@@ -118,6 +118,68 @@ func (r rsc) findComps() []any {
 	return found
 }
 
+// opggTables: lookup tables of the comps page (format v3, Set 19+): comps refer
+// to champions, items and traits by index into these lists.
+type opggTables struct{ champions, items, traits []any }
+
+func (tb *opggTables) at(list []any, v any) map[string]any {
+	f, ok := v.(float64)
+	if tb == nil || !ok || int(f) < 0 || int(f) >= len(list) {
+		return nil
+	}
+	m, _ := list[int(f)].(map[string]any)
+	return m
+}
+
+func (r rsc) findTables() *opggTables {
+	var found *opggTables
+	var walk func(v any, depth int)
+	walk = func(v any, depth int) {
+		if found != nil || depth > 40 {
+			return
+		}
+		switch x := v.(type) {
+		case map[string]any:
+			if t, ok := x["tables"].(map[string]any); ok {
+				if ch, ok := r.val(t["champions"]).([]any); ok && len(ch) > 0 {
+					found = &opggTables{champions: ch, items: asList(r.val(t["items"])), traits: asList(r.val(t["traits"]))}
+					return
+				}
+			}
+			for _, c := range x {
+				walk(c, depth+1)
+			}
+		case []any:
+			for _, c := range x {
+				walk(c, depth+1)
+			}
+		}
+	}
+	for _, row := range r {
+		walk(row, 0)
+	}
+	return found
+}
+
+func (tb *opggTables) championsList() []any {
+	if tb == nil {
+		return nil
+	}
+	return tb.champions
+}
+func (tb *opggTables) itemsList() []any {
+	if tb == nil {
+		return nil
+	}
+	return tb.items
+}
+func (tb *opggTables) traitsList() []any {
+	if tb == nil {
+		return nil
+	}
+	return tb.traits
+}
+
 func str(v any) string {
 	s, _ := v.(string)
 	return s
@@ -131,6 +193,7 @@ func num(v any) float64 {
 // compsV2 parses one page into decks keyed by id, in page order.
 func compsV2(html []byte) ([]map[string]any, map[string]map[string]any) {
 	r := parseRSC(html)
+	tb := r.findTables()
 	byID := map[string]map[string]any{}
 	var out []map[string]any
 	for _, cv := range r.findComps() {
@@ -138,7 +201,7 @@ func compsV2(html []byte) ([]map[string]any, map[string]map[string]any) {
 		if !ok {
 			continue
 		}
-		d := convertV2(c, r)
+		d := convertV2(c, r, tb)
 		if id := str(d["id"]); id != "" && byID[id] == nil {
 			byID[id] = d
 			out = append(out, d)
@@ -147,12 +210,22 @@ func compsV2(html []byte) ([]map[string]any, map[string]map[string]any) {
 	return out, byID
 }
 
-func convertV2(c map[string]any, r rsc) map[string]any {
+func convertV2(c map[string]any, r rsc, tb *opggTables) map[string]any {
 	var units []any
 	for _, uv := range asList(r.val(c["units"])) {
 		u, ok := r.val(uv).(map[string]any)
 		if !ok {
 			continue
+		}
+		if ch := tb.at(tb.championsList(), u["champion"]); ch != nil {
+			nu := map[string]any{}
+			for k, v := range u {
+				nu[k] = v
+			}
+			for _, k := range []string{"key", "name", "imageUrl", "cost"} {
+				nu[k] = ch[k]
+			}
+			u = nu
 		}
 		var items []any
 		for _, iv := range asList(r.val(u["items"])) {
@@ -164,6 +237,10 @@ func convertV2(c map[string]any, r rsc) map[string]any {
 			case string:
 				if !strings.HasPrefix(it, "$") {
 					items = append(items, it)
+				}
+			case float64:
+				if m := tb.at(tb.itemsList(), it); m != nil && str(m["key"]) != "" {
+					items = append(items, str(m["key"]))
 				}
 			}
 		}
@@ -189,6 +266,13 @@ func convertV2(c map[string]any, r rsc) map[string]any {
 		t, ok := r.val(tv).(map[string]any)
 		if !ok {
 			continue
+		}
+		if m := tb.at(tb.traitsList(), t["trait"]); m != nil {
+			nt := map[string]any{"count": t["count"], "style": t["style"]}
+			for _, k := range []string{"key", "name", "imageUrl"} {
+				nt[k] = m[k]
+			}
+			t = nt
 		}
 		traits = append(traits, map[string]any{
 			"key": str(t["key"]), "style": r.val(t["style"]), "numUnits": r.val(t["count"]),
