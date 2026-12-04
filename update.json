@@ -1,0 +1,9 @@
+{
+ "version": "1.14.0",
+ "ui": "1.14.0",
+ "exe": "1.14.0",
+ "minExe": "1.11.1",
+ "notes": "TFT: nombres en espa\u00f1ol latino (los del juego, de Riot) para campeones, sinergias, objetos y aumentos del Set 19, tambi\u00e9n en los nombres de las compos.",
+ "uiSha256": "b78afcc126cc125aa42bbc35b64310b28ddca47e3ad61c179c35ddb8fe51f0c7",
+ "exeSha256": "b1bfde5017326bfbafa9e02435a38b8f5542913909cb8ea2cbfc9ee3f5759fe5"
+}
