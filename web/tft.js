@@ -22,6 +22,8 @@ function tftLoadStatic() {
   return tftStaticP ??= tftJSON('/api/tft/static?lang=' + DATA_LOC.cd, Date.now() < S.freshUntil).then(st => {
     T.st = st;
     for (const x of [...st.champions, ...st.traits, ...st.items, ...(st.augments || [])]) if (x.icon) x.icon = IMG(x.icon);
+    for (const c of st.champions) c.traits = c.traits || [];
+    for (const t of st.traits) t.effects = t.effects || [];
     for (const c of st.champions) { T.champ[c.apiName] = c; T.champByName[c.name] = c; }
     for (const t of st.traits) { T.trait[t.apiName] = t; T.traitByName[t.name] = t; }
     for (const i of st.items) T.item[i.apiName] = i;
@@ -212,13 +214,32 @@ const badgeVal = (d, k) => (d.badge || []).find(b => b.key === k)?.value;
 const reqName = r => (LANG === 'en' ? r.name?.en_US : (r.name?.es_MX || r.name?.es_ES)) || r.name?.en_US || r.name?.es_MX || itemInfo(r.key || '').name;
 const reqIsAug = r => /augment/i.test(r.type || '') || /augment/i.test(r.key || '');
 const reqLabel = r => L(reqIsAug(r) ? 'Solo con {name}' : 'Requiere {name}', { name: reqName(r) });
+// what a required augment/emblem does (game text), in the chosen language
+function reqDesc(r) {
+  const a = T.aug?.[r.key], it = T.item?.[r.key];
+  const raw = a?.desc || it?.desc || r.description || '';
+  return raw ? tftDesc(raw, a?.effects || it?.effects || {}) : '';
+}
 function reqBadges(d) {
   return (d.requirements || []).map(r => {
     const icon = IMG(r.imageUrl) || itemInfo(r.key || '').icon;
-    const tip = (r.description || '').replace(/<[^>]+>/g, ' ').trim();
+    const what = reqDesc(r).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     const why = L(reqIsAug(r) ? 'Esta compo solo rinde si consigues este aumento.' : 'Esta compo necesita este emblema para ser buena.');
-    return `<span class="req ${reqIsAug(r) ? 'r-aug' : 'r-emb'}" data-tip="text:${encodeURIComponent(reqLabel(r) + ' — ' + (LANG === 'en' && tip.length > 12 ? tip : why))}">${icon ? `<img src="${esc(icon)}" data-fb="${esc(itemInfo(r.key || '').fb)}" alt="">` : ''}${esc(reqLabel(r))}</span>`;
+    return `<span class="req ${reqIsAug(r) ? 'r-aug' : 'r-emb'}" data-tip="text:${encodeURIComponent(reqLabel(r) + (what ? '\n' + L('Qué hace') + ': ' + what : '') + '\n' + why)}">${icon ? `<img src="${esc(icon)}" data-fb="${esc(itemInfo(r.key || '').fb)}" alt="">` : ''}${esc(reqLabel(r))}</span>`;
   }).join('');
+}
+// detail page: a panel per requirement with its icon, what it does and why it matters
+function reqPanel(d) {
+  const rs = d.requirements || [];
+  if (!rs.length) return '';
+  return `<div class="card req-panel" style="margin-bottom:14px">${rs.map(r => {
+    const icon = IMG(r.imageUrl) || itemInfo(r.key || '').icon, aug = reqIsAug(r), what = reqDesc(r);
+    return `<div class="rp ${aug ? 'r-aug' : 'r-emb'}">${icon ? `<img src="${esc(icon)}" alt="">` : ''}<div>
+      <b>${esc(reqLabel(r))}</b>
+      ${what ? `<p class="rp-what"><span>${L('Qué hace')}:</span> ${what}</p>` : ''}
+      <p class="fine">${L(aug ? 'Esta compo solo es buena si te sale el aumento <b>{name}</b>. Juégala cuando te lo ofrezcan; si no aparece, elige otra compo.' : 'Necesita <b>{name}</b> para ser buena. Búscalo en el carrusel, en los aumentos o en los monstruos; sin él, cambia a otra compo.', { name: esc(reqName(r)) })}</p>
+    </div></div>`;
+  }).join('')}</div>`;
 }
 const DIFF = { 1: [L('Fácil'), 'easy'], 2: [L('Media'), 'mid'], 3: [L('Difícil'), 'hard'] };
 const TIER_CLS = t => ({ OP: 't-OP', S: 't-S', A: 't-A', B: 't-B', C: 't-C', D: 't-D' }[t] || 't-C');
@@ -295,7 +316,7 @@ function tftTip(kind, key) {
 
 /* ---------- page shell ---------- */
 function tftShell(active, inner) {
-  const tabs = [['comps', L('Composiciones'), '#/tft'], ['tools', L('Asistente'), '#/tft/tools'], ['champs', L('Campeones'), '#/tft/champs'], ['items', L('Objetos'), '#/tft/items'], ['traits', L('Sinergias'), '#/tft/traits']];
+  const tabs = [['comps', L('Composiciones'), '#/tft'], ['tools', L('Asistente'), '#/tft/tools'], ['champs', L('Campeones'), '#/tft/champs'], ['items', L('Objetos'), '#/tft/items'], ['augs', L('Aumentos'), '#/tft/augments'], ['traits', L('Sinergias'), '#/tft/traits']];
   if (typeof toggleOverlay === 'function' && !window.LB_MOBILE_APP) tabs.push(['history', L('Historial'), '#/tft/history']);
   return `<div class="tft-top"><h1>TFT${T.st ? ` <span class="dim">· Set ${T.st.set}</span>` : ''}</h1>
     <div class="seg">${tabs.map(([k, l, h]) => `<button class="${k === active ? 'on' : ''}" onclick="go('${h}')">${l}</button>`).join('')}</div>
@@ -315,6 +336,7 @@ async function renderTFT(t, parts) {
   if (sub === 'items') return renderTItems(t);
   if (sub === 'traits') return renderTTraits(t);
   if (sub === 'tools') return renderTTools(t);
+  if (sub === 'augments') return renderTAugs(t);
   if (sub === 'history') return renderTHistory(t);
   return renderComps(t);
 }
@@ -452,6 +474,7 @@ async function renderComp(t, id) {
       </div>
       ${d.teamCode ? `<button class="btn" id="copyCode" title="${L('Pégalo en el Planificador de equipo dentro de TFT')}">${L('Copiar código de equipo')}</button>` : ''}
     </div>
+    ${reqPanel(d)}
     <div class="card" style="margin-bottom:14px">
       <h3>${L('Tableros por etapa')} <small>${L('posicionamiento recomendado')}</small></h3>
       ${d.levels?.length ? `<p class="fine" style="margin:-4px 0 12px">${L('Tableros más jugados en cada nivel según OP.GG (pestaña «Progresión»).')}</p>` : ''}
@@ -555,9 +578,10 @@ function gamePlan(d, stages, carries, compList) {
   const active = trs => (trs || []).filter(x => x.style > 0).sort((a, b) => b.style - a.style).slice(0, 3).map(x => `${esc(traitInfo(x.key, x.meta?.name).name)} ${x.numUnits}`).join(', ');
   const steps = [];
   const lst = arr => arr.join(', ');
-  for (const q of d.requirements || []) steps.push([L('Requisito'), reqIsAug(q)
+  for (const q of d.requirements || []) steps.push([L('Requisito'), (reqIsAug(q)
     ? L('Esta compo solo es buena si te sale el aumento <b>{name}</b>. Juégala cuando te lo ofrezcan; si no aparece, elige otra compo.', { name: esc(reqName(q)) })
-    : L('Necesita <b>{name}</b> para ser buena. Búscalo en el carrusel, en los aumentos o en los monstruos; sin él, cambia a otra compo.', { name: esc(reqName(q)) })]);
+    : L('Necesita <b>{name}</b> para ser buena. Búscalo en el carrusel, en los aumentos o en los monstruos; sin él, cambia a otra compo.', { name: esc(reqName(q)) }))
+    + (reqDesc(q) ? ` <i>${L('Qué hace')}: ${reqDesc(q)}</i>` : '')]);
   if (early) steps.push([L('Etapa 2 · Inicio'), L('Juega <b>{units}</b> (nivel {lvl}){traits}. {comps}Si te llegan los objetos del carry, póntelos a la unidad más fuerte del tablero y pásalos luego.', {
     units: lst(early.units.map(u => name(keyOf(u)))), lvl: early.lvl,
     traits: active(early.traits) ? L(', activando {t}', { t: active(early.traits) }) : '',
@@ -750,6 +774,54 @@ function itemDetail(i) {
     <div><h4>${L('Compos meta que lo usan')}</h4>${inComps.length ? inComps.map(({ d, u }) => `<a class="ti-comp" href="#/tft/comp/${encodeURIComponent(d.id)}"><span class="tier ${TIER_CLS(d.stat?.opTier)}">${esc(d.stat?.opTier || '?')}</span>${tUnitImg(u.key, 'xs', d.id)}<span>${esc(deckName(d))}</span><small>${d.stat?.deck?.avgPlacement?.toFixed(2) ?? ''}</small></a>`).join('') : `<p class="muted">${L('Ninguna compo meta lo usa en sus carries.')}</p>`}</div>
     ${i.desc ? `<div><h4>${L('Efecto')}</h4><p class="ti-desc">${tftDesc(i.desc, i.effects || {})}</p></div>` : ''}
   </div>`;
+}
+
+/* ---------- augments: what each does, its rating and the comps it suits ---------- */
+const TA = { rar: 'all', q: '', only: '' };
+const AUG_RAR = { silver: ['Plata', 'r-silver'], gold: ['Oro', 'r-gold'], prismatic: ['Prismático', 'r-prism'] };
+function augRarity(a) {
+  if (a.tier && AUG_RAR[a.tier]) return a.tier;
+  const m = (a.icon || '').match(/_(i{1,3})\.(png|tex|jpg)/i) || (a.icon || '').match(/-(i{1,3})\.(png|tex|jpg)/i);
+  return m ? ['silver', 'gold', 'prismatic'][m[1].length - 1] : '';
+}
+async function renderTAugs(t) {
+  view.innerHTML = tftShell('augs', loadingHTML());
+  await Promise.all([tftLoadComps().catch(() => { }), tftLoadAugs().catch(() => { })]);
+  if (stale(t)) return;
+  const g = T.augs?.global || {};
+  const required = {};
+  for (const d of T.comps || []) for (const r of d.requirements || []) if (reqIsAug(r)) (required[r.key] ||= []).push(d);
+  const all = (T.st?.augments || []).map(a => {
+    const comps = (T.comps || []).filter(d => augTierFor(d, a.apiName) === 'S')
+      .sort((x, y) => (TIER_RANK[x.stat?.opTier] ?? 9) - (TIER_RANK[y.stat?.opTier] ?? 9) || (x.stat?.deck?.avgPlacement || 9) - (y.stat?.deck?.avgPlacement || 9));
+    const gt = g[a.apiName];
+    return { a, rar: augRarity(a), gt: gt?.[0] || '', gpos: gt ? AUG_TR[gt[0]] * 1000 + gt[1] : 9e6, comps, req: required[a.apiName] || [] };
+  });
+  view.innerHTML = tftShell('augs', `
+    <div class="grid-tools ti-tools">
+      <div class="ti-cats" id="tarar">${[['all', 'Todos'], ['silver', 'Plata'], ['gold', 'Oro'], ['prismatic', 'Prismático']].map(([k, l]) => `<button data-r="${k}" class="${TA.rar === k ? 'on' : ''}">${L(l)}</button>`).join('')}</div>
+      <div class="ti-cats" id="taonly">${[['', 'Todos'], ['req', 'Requeridos por una compo'], ['meta', 'Ideales para compos meta']].map(([k, l]) => `<button data-o="${k}" class="${TA.only === k ? 'on' : ''}">${L(l)}</button>`).join('')}</div>
+      <input id="taq" class="ti-q" placeholder="${L('Buscar aumento…')}" value="${esc(TA.q)}" spellcheck="false"></div>
+    <p class="fine" style="margin:-4px 0 10px">${L('Tier: valoración general de jugadores expertos (MetaTFT). «Ideal para»: compos donde es tier S.')}</p>
+    <div id="talist" class="ta-list"></div>`);
+  const draw = () => {
+    const n = norm(TA.q);
+    const list = all.filter(x => (TA.rar === 'all' || x.rar === TA.rar) && (!TA.only || (TA.only === 'req' ? x.req.length : x.comps.length))
+      && (!n || norm(x.a.name).includes(n) || norm(x.a.desc || '').includes(n)))
+      .sort((x, y) => (y.req.length ? 1 : 0) - (x.req.length ? 1 : 0) || x.gpos - y.gpos || x.a.name.localeCompare(y.a.name));
+    $('#talist').innerHTML = list.length ? list.slice(0, 200).map(({ a, rar, gt, comps, req }) => `
+      <div class="ta ${req.length ? 'is-req' : ''}">
+        <div class="ta-h">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy">` : ''}<div class="grow"><b>${esc(a.name)}</b>
+          <span class="ta-tags">${rar ? `<span class="ta-rar ${AUG_RAR[rar][1]}">${L(AUG_RAR[rar][0])}</span>` : ''}${gt ? `<span class="tier t-${gt}">${gt}</span>` : ''}</span></div></div>
+        <p class="ta-desc">${a.desc ? tftDesc(a.desc, a.effects || {}) : `<span class="muted">${L('Sin descripción.')}</span>`}</p>
+        ${req.length ? `<div class="ta-sec r-aug-txt">⚠ ${L('Requerido por')}: ${req.map(d => `<a href="#/tft/comp/${encodeURIComponent(d.id)}">${esc(deckName(d))}</a>`).join(', ')}</div>` : ''}
+        ${comps.length ? `<div class="ta-sec"><span>${L('Ideal para')}:</span> ${comps.slice(0, 5).map(d => `<a class="ta-comp" href="#/tft/comp/${encodeURIComponent(d.id)}"><span class="tier ${TIER_CLS(d.stat?.opTier)}">${esc(d.stat?.opTier || '?')}</span>${esc(deckName(d))}</a>`).join('')}${comps.length > 5 ? `<small class="muted"> +${comps.length - 5}</small>` : ''}</div>` : ''}
+      </div>`).join('') : `<p class="muted">${L('Sin resultados.')}</p>`;
+  };
+  $('#tarar').onclick = e => { const b = e.target.closest('button'); if (!b) return; TA.rar = b.dataset.r; $$('#tarar button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('#taonly').onclick = e => { const b = e.target.closest('button'); if (!b) return; TA.only = b.dataset.o; $$('#taonly button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('#taq').oninput = e => { TA.q = e.target.value; draw(); };
+  draw();
 }
 
 /* ---------- traits ---------- */

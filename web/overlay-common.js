@@ -37,7 +37,7 @@ if (tip) document.addEventListener('mouseover', e => {
   const t = e.target.closest('[data-tip]');
   if (!t) { tip.classList.remove('show'); return; }
   const [kind, id] = [t.dataset.tip.slice(0, t.dataset.tip.indexOf(':')), t.dataset.tip.slice(t.dataset.tip.indexOf(':') + 1)];
-  const h = kind.startsWith('tft-') ? tftTip(kind.slice(4), decodeURIComponent(id)) : kind === 'text' ? esc(decodeURIComponent(id)) : '';
+  const h = kind.startsWith('tft-') ? tftTip(kind.slice(4), decodeURIComponent(id)) : kind === 'text' ? esc(decodeURIComponent(id)).replace(/\n/g, '<br>') : '';
   if (!h) return; tip.innerHTML = h; tip.classList.add('show');
 });
 if (tip) document.addEventListener('mousemove', e => {

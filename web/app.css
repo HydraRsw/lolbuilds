@@ -570,3 +570,30 @@ table.gp .tu{width:56px}
 .ti-comp .tier{min-width:24px;height:20px;font-size:11px}
 .ti-desc{font-size:12.5px;line-height:1.5;margin:0;color:var(--muted)}
 @media (max-width:760px){.ti-det{grid-template-columns:1fr}.ti-table th:nth-child(3),.ti-table td:nth-child(3),.ti-table th:nth-child(8),.ti-table td:nth-child(8){display:none}.ti-q{margin-left:0;flex:1}}
+
+/* requirement panel + augments page */
+.req-panel{display:flex;flex-direction:column;gap:10px}
+.rp{display:flex;gap:12px;align-items:flex-start}
+.rp img{width:44px;height:44px;border-radius:9px;flex:none}
+.rp b{font-size:14px}
+.rp.r-aug b{color:#d9b8ff}.rp.r-emb b{color:#ffd27a}
+.rp-what{margin:4px 0 2px;font-size:13px;line-height:1.5}
+.rp-what span{color:var(--muted);font-weight:650}
+.ta-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.ta{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ta.is-req{border-color:rgba(176,124,255,.55)}
+.ta-h{display:flex;gap:10px;align-items:center}
+.ta-h img{width:40px;height:40px;border-radius:8px;flex:none;background:#000}
+.ta-h .grow{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ta-h b{font-size:14px}
+.ta-tags{display:flex;gap:5px;align-items:center}
+.ta-tags .tier{min-width:22px;height:18px;font-size:11px}
+.ta-rar{font-size:10.5px;font-weight:800;border-radius:4px;padding:1px 6px}
+.ta-rar.r-silver{background:#c4ccd8;color:#111}.ta-rar.r-gold{background:#e8b23a;color:#111}.ta-rar.r-prism{background:linear-gradient(90deg,#7fd7ff,#d9a1ff,#ffd27a);color:#111}
+.ta-desc{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.ta-sec{font-size:12px;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.ta-sec>span{color:var(--muted)}
+.ta-sec a{color:var(--text)}
+.r-aug-txt{color:#d9b8ff}.r-aug-txt a{color:#d9b8ff;text-decoration:underline}
+.ta-comp{display:inline-flex;align-items:center;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px 6px 2px 2px;text-decoration:none}
+.ta-comp .tier{min-width:20px;height:16px;font-size:10px}

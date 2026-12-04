@@ -179,7 +179,7 @@ function tipHTML(key) {
     const a = tipStore[id];
     return a ? `<b>${esc(a.name)}</b><p>${esc(stripTags(a.description)).slice(0, 520)}</p>` : '';
   }
-  if (kind === 'text') return esc(decodeURIComponent(id));
+  if (kind === 'text') return esc(decodeURIComponent(id)).replace(/\n/g, '<br>');
   if (kind.startsWith('tft-') && typeof tftTip === 'function') return tftTip(kind.slice(4), decodeURIComponent(id));
   return '';
 }

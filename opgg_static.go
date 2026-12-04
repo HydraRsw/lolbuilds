@@ -105,7 +105,7 @@ func (t *tftService) buildOpggStatic(lang string) ([]byte, error) {
 						continue
 					}
 					have[k] = true
-					champs = append(champs, champOut{k, str(c["name"]), int(num(c["cost"])), nil, str(c["imageUrl"]), map[string]any{"name": "", "desc": "", "vars": map[string]any{}}})
+					champs = append(champs, champOut{k, str(c["name"]), int(num(c["cost"])), []string{}, str(c["imageUrl"]), map[string]any{"name": "", "desc": "", "vars": map[string]any{}}})
 				}
 				return true
 			}
