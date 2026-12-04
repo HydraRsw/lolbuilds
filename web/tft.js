@@ -43,6 +43,8 @@ function tftLoadComps() {
         .then(() => { if (typeof route === 'function' && /^#\/tft/.test(location.hash)) route(); else if (typeof renderOv === 'function') renderOv(); }).catch(() => { });
     }
     for (const d of T.comps) for (const u of d.units || []) if (u.meta) { u.meta.imageUrl = IMG(u.meta.imageUrl); T.metaUnit[u.key] = u.meta; }
+    // units seen only in the boards per level (summons, units of other openers)
+    for (const d of T.comps) for (const b of d.levels || []) for (const u of b.units || []) if (u.meta?.name && !T.metaUnit[u.key]) { u.meta.imageUrl = IMG(u.meta.imageUrl); T.metaUnit[u.key] = u.meta; }
     for (const d of T.comps) fillMissingBoards(d, T.comps);
     // list cached by an older version: the app rebuilds it in the background; fetch it again shortly
     if ((j.schema || 0) < 3 && j.source !== 'op.gg-mcp' && !window.LB_MOBILE_APP && (tftUpgradeTries = (tftUpgradeTries || 0) + 1) <= 8) {
@@ -425,6 +427,8 @@ async function renderComp(t, id) {
   if (stale(t)) return;
   const d = decks.find(x => x.id === id);
   if (!d) { view.innerHTML = tftShell('comps', errorBox('Composición no encontrada (puede que el meta haya cambiado).')); return; }
+  // open the same comp in the TFT overlay (comps window)
+  if (!document.body.classList.contains('ovl')) fetch('/api/overlay/state?focus=' + encodeURIComponent(id), { method: 'POST' }).catch(() => { });
   const s = d.stat?.deck || {}, diff = DIFF[badgeVal(d, 'difficulty')];
   const stages = compStages(d);
   let cur = stages.length - 1;
@@ -444,7 +448,7 @@ async function renderComp(t, id) {
     const roundWr = sg.st?.winRate != null && sg.st.play ? sg.st.winRate : sg.st && (sg.st.win + sg.st.lose) ? sg.st.win / (sg.st.win + sg.st.lose) : null;
     $('#stageBody').innerHTML = `
       <div class="stage-grid">
-        <div>${board(sg.units, { items: sg.k === 'final', deck: d.id })}
+        <div>${board(sg.units, { items: sg.k === 'final' || sg.estItems, deck: d.id })}${sg.estItems ? stageItemsNote(sg) : ''}
           ${roundWr != null ? `<p class="muted" style="font-size:12.5px;margin:10px 0 0">${L('Este tablero gana el <b class="{cls}">{wr}</b> de las rondas ({n} partidas).', { cls: roundWr >= .5 ? 'wr-good' : '', wr: pct(roundWr), n: fmt(sg.st.play) })}</p>` : ''}
         </div>
         <div class="stage-side">
@@ -552,6 +556,52 @@ function guideCards(d) {
     ${p ? `<div class="card" style="margin-bottom:14px"><h3>${L('Prioridad de objetos')}</h3>${p}</div>` : ''}`;
 }
 
+// Items to have at each level. OP.GG's boards per level carry no items, so they
+// are estimated: how many completed items players usually have by that stage,
+// given in the comp's item priority (carries first), on the unit that will use
+// them or, if it is not on the board yet, on a holder.
+function stageItemsNote(sg) {
+  if (!sg.nItems) return `<p class="fine si-note">${L('Todavía sin objetos completos: guarda componentes.')}</p>`;
+  return `<p class="fine si-note">${L('Objetos a tener en este nivel ({n}, estimado):', { n: sg.nItems })} ${sg.held.length ? sg.held.map(h => `${tItemImg(h.item, 'ti xs')} ${L('en {on} hasta tener a {for}', { on: esc(unitInfo(h.on).name), for: esc(unitInfo(h.for).name) })}`).join(' · ') : L('cada uno ya en su campeón.')}</p>`;
+}
+function itemsBudget(lvl, stage) {
+  const m = /^(\d)-(\d)/.exec(stage || '');
+  if (m) { const st = +m[1], rd = +m[2]; return st <= 2 ? (rd >= 5 ? 2 : 1) : st === 3 ? (rd >= 5 ? 4 : 3) : st === 4 ? (rd >= 5 ? 7 : 6) : 99; }
+  return { 4: 1, 5: 2, 6: 3, 7: 4, 8: 6 }[lvl] ?? 99;
+}
+function itemPlan(d) {
+  if (d._itemPlan) return d._itemPlan;
+  const prio = (d.guide?.itemPriority || []).map(p => p.unit);
+  const order = [...d.units].filter(u => u.items?.length).sort((a, b) => {
+    const pa = prio.indexOf(a.key), pb = prio.indexOf(b.key);
+    return (pa < 0 ? 50 : pa) - (pb < 0 ? 50 : pb) || (b.isCore - a.isCore) || (a.priority ?? 9) - (b.priority ?? 9);
+  });
+  const seq = [];
+  order.forEach((u, rank) => u.items.forEach((it, idx) => { if (itemInfo(it).comp.length === 2) seq.push({ unit: u.key, item: it, k: idx + rank * 0.55 }); }));
+  seq.sort((a, b) => a.k - b.k);
+  return (d._itemPlan = seq);
+}
+function stageWithItems(d, units, lvl, stage) {
+  const budget = itemsBudget(lvl, stage);
+  const plan = itemPlan(d).slice(0, budget);
+  const out = units.map(u => ({ ...u, items: [] }));
+  const byKey = Object.fromEntries(out.map(u => [u.key, u]));
+  const held = [];
+  const cost = u => unitInfo(u.key).cost || 0;
+  for (const p of plan) {
+    let to = byKey[p.unit];
+    if (!to || to.items.length >= 3) {
+      // holder: the strongest unit on the board with room, not one that will need its own slots
+      to = [...out].filter(u => u.items.length < 3 && !plan.some(q => q.unit === u.key && q !== p && !byKey[q.unit]?.items.includes(q.item)))
+        .sort((a, b) => (b.tier || 1) - (a.tier || 1) || cost(b) - cost(a))[0] || [...out].sort((a, b) => a.items.length - b.items.length)[0];
+      if (!to) continue;
+      held.push({ item: p.item, on: to.key, for: p.unit });
+    }
+    to.items.push(p.item);
+  }
+  return { units: out, held, count: plan.length };
+}
+
 // Stages of a comp: OP.GG boards per level when available (levels 4..9), else the
 // early/mid boards; the final board always last.
 function compStages(d) {
@@ -559,7 +609,8 @@ function compStages(d) {
   if (d.levels?.length) {
     for (const b of d.levels) {
       const tl = d.guide?.timeline?.find(x => x.level === b.level);
-      st.push({ k: 'L' + b.level, lv: b.level, stage: tl?.stage, l: `${L('Nv.')} ${b.level}${tl?.stage ? ` · ${tl.stage}` : ''}`, lvl: b.level, units: b.units, traits: b.traits, st: { play: b.play, winRate: b.winRate } });
+      const wi = stageWithItems(d, b.units, b.level, tl?.stage);
+      st.push({ k: 'L' + b.level, lv: b.level, stage: tl?.stage, l: `${L('Nv.')} ${b.level}${tl?.stage ? ` · ${tl.stage}` : ''}`, lvl: b.level, units: wi.units, held: wi.held, nItems: wi.count, estItems: true, traits: b.traits, st: { play: b.play, winRate: b.winRate } });
     }
   } else {
     if (d.early?.units?.length) st.push({ k: 'early', l: LANG === 'en' ? 'Early' : 'Inicio', lvl: d.early.level, units: d.early.units, traits: d.early.traits, st: d.early });

@@ -51,7 +51,8 @@
     }
     if (u.pathname === '/api/overlay/state') { // pinned comp shared between the overlay tabs
       if (method === 'POST' && q.has('pin')) LS.set('ov.pinShared', q.get('pin'));
-      return ok({ v: 0, visible: true, pin: LS.get('ov.pinShared', '') });
+      if (method === 'POST' && q.has('focus')) { LS.set('ov.focus', q.get('focus')); LS.set('ov.focusV', String(+LS.get('ov.focusV', '0') + 1)); }
+      return ok({ v: 0, visible: true, pin: LS.get('ov.pinShared', ''), focus: LS.get('ov.focus', ''), focusV: +LS.get('ov.focusV', '0') });
     }
     if (u.pathname === '/api/update/status') return ok({});
     return Promise.resolve(new Response('{"error":"not available on mobile"}', { status: 404 }));

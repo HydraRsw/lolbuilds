@@ -36,7 +36,7 @@ function compCard(d) {
     body = `<div class="oc-b">
       <h5>${L('Tablero')}</h5>
       <div class="stg">${stages.map((x, i) => `<button data-stage="${i}" class="${i === cur ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
-      <div class="mini-board">${board(st[2], { items: st[0] === 'final', deck: d.id })}</div>
+      <div class="mini-board">${board(st[2], { items: true, deck: d.id })}</div>
       ${(() => { const r = T.augs && compAugs(d); return r ? `<h5>${L('Aumentos perfectos')}</h5><div class="aug-list">${r.perfect.map(x => augChip(x, d.id)).join('')}</div>${r.options.length ? `<h5>${L('Otras opciones')}</h5><div class="aug-list">${r.options.slice(0, 8).map(x => augChip(x, d.id, true)).join('')}</div>` : ''}` : ''; })()}
       ${d.guide?.timeline?.length ? `<h5>${L('Subida de nivel')}</h5>${guideTimelineHTML(d)}` : ''}
       ${d.guide?.variants?.length > 1 ? `<h5>${L('Variantes')}</h5>${guideVariantsHTML(d, true)}` : ''}
@@ -143,6 +143,23 @@ view.addEventListener('click', async e => {
   if (card && !e.target.closest('.oc-b')) ovOpenComp(card.dataset.id);
 });
 
+// the comp opened in the main window opens here too
+let ovFocusV = null;
+async function ovPollFocus() {
+  try {
+    const s = await (await fetch('/api/overlay/state')).json();
+    if (ovFocusV === null) { ovFocusV = s.focusV || 0; return; }
+    if ((s.focusV || 0) !== ovFocusV) {
+      ovFocusV = s.focusV || 0;
+      const d = (T.comps || []).find(x => x.id === s.focus);
+      if (!d) return;
+      OV.tab = 'comps'; OV.open = d.id;
+      if (OV.tier !== 'ALL' && d.stat?.opTier !== OV.tier) { OV.tier = 'ALL'; $$('#ovTier button').forEach(x => x.classList.toggle('on', x.dataset.t === 'ALL')); }
+      renderOv();
+      requestAnimationFrame(() => { const el = $(`.oc[data-id="${CSS.escape(d.id)}"]`); if (el) el.scrollIntoView({ block: 'start' }); });
+    }
+  } catch { }
+}
 document.body.classList.add('ovl');
 (async function bootOverlay() {
   try {
@@ -150,6 +167,7 @@ document.body.classList.add('ovl');
   } catch (e) { view.innerHTML = errorBox(e); return; }
   renderOv();
   ovSave(); // share the pinned comp with the recipe bar
+  ovPollFocus(); setInterval(ovPollFocus, 1500);
   tftLoadAugs().then(() => { if (OV.open || OV.tab === 'augs') renderOv(); }).catch(() => { });
   tftLoadStats().catch(() => { }); // BIS items and averages for the champion tooltips
   // pick up new comps (OP.GG refresh) every 30 min without reopening the overlay

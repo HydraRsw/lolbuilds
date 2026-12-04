@@ -22,6 +22,9 @@ type overlayState struct {
 	Pin       string `json:"pin"` // comp pinned in the comps window (highlighted in the recipe bar)
 	// recipe bar closed with its ✕ or Ctrl+Shift+C (the comps window stays)
 	RecipesHidden bool `json:"recipesHidden"`
+	// comp opened in the main window: the comps overlay opens it too
+	Focus  string `json:"focus"`
+	FocusV int    `json:"focusV"`
 }
 
 type overlayMgr struct {
@@ -54,7 +57,7 @@ func (o *overlayMgr) open() error {
 		o.cmds = map[string]*exec.Cmd{}
 	}
 	if !o.runningLocked() {
-		o.state = overlayState{V: o.state.V + 1, Visible: true, Pin: o.state.Pin}
+		o.state = overlayState{V: o.state.V + 1, Visible: true, Pin: o.state.Pin, Focus: o.state.Focus, FocusV: o.state.FocusV}
 	}
 	for kind, page := range overlayKinds {
 		if o.cmds[kind] != nil {
@@ -147,6 +150,10 @@ func (o *overlayMgr) handleState(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if q.Has("pin") {
 			o.state.Pin = q.Get("pin")
+		}
+		if q.Has("focus") {
+			o.state.Focus = q.Get("focus")
+			o.state.FocusV++
 		}
 		if q.Get("recipes") == "hide" { // ✕ on the recipe bar
 			o.state.RecipesHidden = true

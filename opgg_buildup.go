@@ -191,7 +191,8 @@ func (t *tftService) fetchBuildUp(actionID, deckID string, gen map[string]any, r
 			if u == nil || str(u["key"]) == "" {
 				continue
 			}
-			nu := map[string]any{"key": str(u["key"]), "tier": r.val(u["star"])}
+			nu := map[string]any{"key": str(u["key"]), "tier": r.val(u["star"]),
+				"meta": map[string]any{"apiName": str(u["key"]), "name": str(u["name"]), "imageUrl": str(u["imageUrl"]), "cost": u["cost"]}}
 			if c := mapOf(r.val(u["cell"])); c != nil && c["x"] != nil {
 				nu["cell"] = map[string]any{"x": c["x"], "y": c["y"]}
 			}

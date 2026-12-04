@@ -597,3 +597,5 @@ table.gp .tu{width:56px}
 .r-aug-txt{color:#d9b8ff}.r-aug-txt a{color:#d9b8ff;text-decoration:underline}
 .ta-comp{display:inline-flex;align-items:center;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px 6px 2px 2px;text-decoration:none}
 .ta-comp .tier{min-width:20px;height:16px;font-size:10px}
+.si-note{margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.si-note .ti{width:18px;height:18px}
