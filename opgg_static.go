@@ -25,7 +25,7 @@ func opggLangPath(lang string) string {
 
 // opggCurrentStatic returns static data built from OP.GG for lang, and the set number.
 func (t *tftService) opggCurrentStatic(lang string, force bool) ([]byte, int, error) {
-	b, err := t.p.cached("tft:opgg-static:v1:"+lang, 3*time.Hour, force, true, func() ([]byte, error) {
+	b, err := t.p.cached("tft:opgg-static:v2:"+lang, 3*time.Hour, force, true, func() ([]byte, error) {
 		return t.buildOpggStatic(lang)
 	})
 	if err != nil {
@@ -195,6 +195,83 @@ func (t *tftService) buildOpggStatic(lang string) ([]byte, error) {
 			addItem(mapOf(r.val(cv)))
 		}
 		addItem(it)
+	}
+
+	// the items page lists every item of the set, emblems (Spatula / Frying Pan)
+	// included, and every champion with its traits
+	if ih, err := t.p.download("https://op.gg/"+lp+"/tft/meta-trends/item", al); err == nil {
+		ir := parseRSC(ih)
+		champIdx := map[string]int{}
+		for i, c := range champs {
+			champIdx[c.APIName] = i
+		}
+		var walk func(v any, depth int)
+		walk = func(v any, depth int) {
+			if depth > 40 {
+				return
+			}
+			switch x := v.(type) {
+			case map[string]any:
+				k := str(x["apiName"])
+				if k == "" {
+					k = str(x["key"])
+				}
+				if k != "" && x["compositions"] != nil && str(x["name"]) != "" {
+					var comp []string
+					for _, c := range asList(ir.val(x["compositions"])) {
+						if s := str(ir.val(c)); s != "" {
+							comp = append(comp, s)
+						}
+					}
+					var tags []string
+					if c := str(x["category"]); c != "" {
+						tags = []string{c}
+					}
+					desc := str(ir.val(x["description"]))
+					if sd := str(x["statDescription"]); sd != "" {
+						desc = sd + "<br>" + desc
+					}
+					if !seen[k] {
+						seen[k] = true
+						items = append(items, itemOut{k, str(x["name"]), desc, str(x["imageUrl"]), comp, tags})
+					} else if len(comp) > 0 {
+						for i := range items {
+							if items[i].APIName == k && len(items[i].Composition) == 0 {
+								items[i].Composition = comp
+							}
+						}
+					}
+				} else if k != "" && x["traits"] != nil && x["cost"] != nil && str(x["name"]) != "" {
+					var traits []string
+					for _, tv := range asList(ir.val(x["traits"])) {
+						if n := str(mapOf(ir.val(tv))["name"]); n != "" {
+							traits = append(traits, n)
+						}
+					}
+					if i, ok := champIdx[k]; ok {
+						if len(champs[i].Traits) == 0 {
+							champs[i].Traits = traits
+						}
+					} else if len(traits) > 0 {
+						if traits == nil {
+							traits = []string{}
+						}
+						champIdx[k] = len(champs)
+						champs = append(champs, champOut{k, str(x["name"]), int(num(x["cost"])), traits, str(x["imageUrl"]), map[string]any{"name": "", "desc": "", "vars": map[string]any{}}})
+					}
+				}
+				for _, c := range x {
+					walk(c, depth+1)
+				}
+			case []any:
+				for _, c := range x {
+					walk(c, depth+1)
+				}
+			}
+		}
+		for _, row := range ir {
+			walk(row, 0)
+		}
 	}
 
 	// augments page (names, descriptions, icons)

@@ -63,6 +63,8 @@ func TestStaticFromOPGGWhenNewerSet(t *testing.T) {
 			w.Write([]byte(`{"items":[],"sets":{"18":{"name":"Set10","champions":[{"apiName":"DA_18_Ahri","name":"Ahri","cost":4,"traits":["X"]}],"traits":[]}}}`))
 		case strings.Contains(r.URL.Path, "meta-trends/augments"):
 			w.Write([]byte(`<html><script>self.__next_f.push([1,"5:{\"augs\":[{\"key\":\"DA_Annie19_HeroAugment\",\"apiName\":\"DA_Annie19_HeroAugment\",\"name\":\"Tibbers\",\"description\":\"d\",\"imageUrl\":\"https://c-tft-api.op.gg/img/set/19/tft-augment/gold.jpg\",\"tier\":\"gold\"}]}\n"])</script></html>`))
+		case strings.HasSuffix(r.URL.Path, "meta-trends/item"):
+			w.Write([]byte(`<html><script>self.__next_f.push([1,"7:{\"items\":[{\"key\":\"DA_Arcanist19_Emblem\",\"apiName\":\"DA_Arcanist19_Emblem\",\"name\":\"Emblema\",\"imageUrl\":\"https://x/e.svg\",\"description\":\"d\",\"category\":\"emblem\",\"compositions\":[\"DA_Component_FryingPan\",\"DA_Component_NeedlesslyLargeRod\"]}]}\n"])</script></html>`))
 		case strings.Contains(r.URL.Path, "meta-trends/comps"):
 			w.Write(page)
 		default:
@@ -90,7 +92,7 @@ func TestStaticFromOPGGWhenNewerSet(t *testing.T) {
 		Augments []struct{ APIName, Name string }
 	}
 	_ = json.Unmarshal(b, &st)
-	if st.Set != 19 || len(st.Champions) != 2 || st.Champions[0].Traits[0] != "Tirodiestro" || len(st.Items) != 2 || len(st.Augments) != 1 {
+	if st.Set != 19 || len(st.Champions) != 2 || st.Champions[0].Traits[0] != "Tirodiestro" || len(st.Items) != 3 || len(st.Augments) != 1 {
 		t.Fatalf("unexpected static: %s", b)
 	}
 	if !strings.Contains(st.Traits[0].Desc, "<row>A<row>B") {
