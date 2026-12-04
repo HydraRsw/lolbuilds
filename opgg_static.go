@@ -25,7 +25,7 @@ func opggLangPath(lang string) string {
 
 // opggCurrentStatic returns static data built from OP.GG for lang, and the set number.
 func (t *tftService) opggCurrentStatic(lang string, force bool) ([]byte, int, error) {
-	b, err := t.p.cached("tft:opgg-static:v2:"+lang, 3*time.Hour, force, true, func() ([]byte, error) {
+	b, err := t.p.cached("tft:opgg-static:v3:"+lang, 3*time.Hour, force, true, func() ([]byte, error) {
 		return t.buildOpggStatic(lang)
 	})
 	if err != nil {
@@ -314,8 +314,98 @@ func (t *tftService) buildOpggStatic(lang string) ([]byte, error) {
 			walk(row, 0)
 		}
 	}
+	// Names in the game's own language: OP.GG's Spanish is Spain's; Riot's Data
+	// Dragon has the set in es_MX (Latin America) and en_US.
+	if dd := t.ddragonTFT(lang); dd != nil {
+		oldTrait := map[string]string{}
+		for i := range traits {
+			if n := dd["tft-trait"][traits[i].APIName].Name; n != "" {
+				oldTrait[traits[i].Name] = n
+				traits[i].Name = n
+			}
+		}
+		for i := range champs {
+			if n := dd["tft-champion"][champs[i].APIName].Name; n != "" {
+				champs[i].Name = n
+			}
+			for j, tn := range champs[i].Traits {
+				if n, ok := oldTrait[tn]; ok {
+					champs[i].Traits[j] = n
+				}
+			}
+		}
+		for i := range items {
+			if n := dd["tft-item"][items[i].APIName].Name; n != "" {
+				items[i].Name = n
+			}
+		}
+		have := map[string]bool{}
+		for i := range augs {
+			have[augs[i].APIName] = true
+			if e, ok := dd["tft-augments"][augs[i].APIName]; ok && e.Name != "" {
+				augs[i].Name = e.Name
+				if e.Desc != "" {
+					augs[i].Desc = e.Desc
+				}
+			}
+		}
+		for id, e := range dd["tft-augments"] {
+			if !have[id] && e.Name != "" && strings.Contains(id, fmt.Sprint(set)) {
+				augs = append(augs, augOut{id, e.Name, e.Desc, e.Icon, ""})
+			}
+		}
+	}
 	return json.Marshal(map[string]any{
 		"set": set, "setName": fmt.Sprintf("Set%d", set), "source": "op.gg",
 		"champions": champs, "traits": traits, "items": items, "augments": augs,
 	})
+}
+
+type ddEntry struct{ Name, Desc, Icon string }
+
+// ddragonTFT reads Riot's Data Dragon TFT files (names per language) for lang
+// (es_mx -> es_MX, en_us -> en_US). nil if unavailable.
+func (t *tftService) ddragonTFT(lang string) map[string]map[string]ddEntry {
+	loc := map[string]string{"es_mx": "es_MX", "en_us": "en_US"}[lang]
+	if loc == "" {
+		return nil
+	}
+	vb, err := t.p.download("https://ddragon.leagueoflegends.com/api/versions.json", nil)
+	if err != nil {
+		return nil
+	}
+	var versions []string
+	if json.Unmarshal(vb, &versions) != nil || len(versions) == 0 {
+		return nil
+	}
+	v := versions[0]
+	out := map[string]map[string]ddEntry{}
+	for _, f := range []string{"tft-champion", "tft-trait", "tft-item", "tft-augments"} {
+		b, err := t.p.download("https://ddragon.leagueoflegends.com/cdn/"+v+"/data/"+loc+"/"+f+".json", nil)
+		if err != nil {
+			continue
+		}
+		var doc struct {
+			Data map[string]struct {
+				ID, Name, Description string
+				Image                 struct{ Full, Group string }
+			}
+		}
+		if json.Unmarshal(b, &doc) != nil {
+			continue
+		}
+		m := map[string]ddEntry{}
+		for _, e := range doc.Data {
+			icon := ""
+			if e.Image.Full != "" {
+				icon = "https://ddragon.leagueoflegends.com/cdn/" + v + "/img/" + e.Image.Group + "/" + e.Image.Full
+			}
+			m[e.ID] = ddEntry{e.Name, e.Description, icon}
+		}
+		out[f] = m
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

@@ -345,7 +345,7 @@ func (t *tftService) handleStatic(w http.ResponseWriter, r *http.Request) {
 	if lang != "en_us" {
 		lang = "es_mx"
 	}
-	b, err := t.p.cached("tft:static:v4:"+lang, 3*time.Hour, force, true, func() ([]byte, error) { return t.produceStatic(lang, force) })
+	b, err := t.p.cached("tft:static:v5:"+lang, 3*time.Hour, force, true, func() ([]byte, error) { return t.produceStatic(lang, force) })
 	if err != nil {
 		writeErr(w, err)
 		return

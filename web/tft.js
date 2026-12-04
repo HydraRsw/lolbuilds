@@ -210,10 +210,22 @@ function traitChip(t) {
   const info = traitInfo(t.key, t.meta?.name);
   return `<span class="tchip ${STYLE_CLS[t.style] || 'off'}" data-tip="tft-trait:${t.key}"><img src="${info.icon || t.meta?.imageUrl || ''}" data-fb="${t.meta?.imageUrl || ''}" alt="">${t.numUnits > 0 ? `<b>${t.numUnits}</b>` : ''}<span>${esc(info.name)}</span></span>`;
 }
-const deckName = d => (LANG === 'en' ? d.name?.en_US : (d.name?.es_MX || d.name?.es_ES)) || d.name?.en_US || (typeof d.name === 'string' ? d.name : L('Composición'));
+const deckNameRaw = d => (LANG === 'en' ? d.name?.en_US : (d.name?.es_MX || d.name?.es_ES)) || d.name?.en_US || (typeof d.name === 'string' ? d.name : L('Composición'));
+// OP.GG names comps after a trait ("Tirodiestro Vayne") in its own wording:
+// use the game's trait names of the chosen language (Data Dragon, es_MX/en_US)
+const deckName = d => {
+  if (d._nm?.[LANG]) return d._nm[LANG];
+  let n = deckNameRaw(d);
+  for (const t of d.traits || []) {
+    const from = t.meta?.name, to = T.trait?.[t.key]?.name;
+    if (from && to && from !== to && n.includes(from)) n = n.replace(from, to);
+  }
+  if (T.st) (d._nm ||= {})[LANG] = n;
+  return n;
+};
 const badgeVal = (d, k) => (d.badge || []).find(b => b.key === k)?.value;
 // Comps that are only good with a specific augment or emblem (OP.GG "requirementBadges").
-const reqName = r => (LANG === 'en' ? r.name?.en_US : (r.name?.es_MX || r.name?.es_ES)) || r.name?.en_US || r.name?.es_MX || itemInfo(r.key || '').name;
+const reqName = r => T.aug?.[r.key]?.name || T.item?.[r.key]?.name || (LANG === 'en' ? r.name?.en_US : (r.name?.es_MX || r.name?.es_ES)) || r.name?.en_US || r.name?.es_MX || itemInfo(r.key || '').name;
 const reqIsAug = r => /augment/i.test(r.type || '') || /augment/i.test(r.key || '');
 const reqLabel = r => L(reqIsAug(r) ? 'Solo con {name}' : 'Requiere {name}', { name: reqName(r) });
 // what a required augment/emblem does (game text), in the chosen language
