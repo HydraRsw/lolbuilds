@@ -28,7 +28,7 @@ if [[ "$WITH_EXE" == "--exe" ]]; then
 fi
 # The exe is always attached (with the latest UI embedded) so new users can download it.
 # Installed apps only replace their exe when "exe" in update.json is newer than theirs.
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o "$OUT/LoLBuilds.exe" .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui" -o "$OUT/LoLBuilds.exe" .
 
 python3 - "$OUT" "$VER" "$EXE_VER" "$MIN_EXE" "$NOTES" <<'EOF'
 import hashlib, json, os, sys
