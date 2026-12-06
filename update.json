@@ -1,0 +1,9 @@
+{
+ "version": "1.14.1",
+ "ui": "1.14.1",
+ "exe": "1.14.1",
+ "minExe": "1.11.1",
+ "notes": "El .exe ahora se compila sin quitar los s\u00edmbolos de depuraci\u00f3n, para reducir los falsos positivos del antivirus.",
+ "uiSha256": "484a7be2c551817ca751d67b63b36391eb2f0f9b86bb1f1da5de0af612717777",
+ "exeSha256": "3bc2da13171fb1e1afc61671907c11912f5012b952d3ce18231f72f846016daa"
+}
