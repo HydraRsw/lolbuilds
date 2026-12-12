@@ -1,0 +1,42 @@
+site:
+total 456
+drwxr-xr-x  3 runner runner  4096 Dec 12 05:56 .
+drwxr-xr-x 10 runner runner  4096 Dec 12 05:56 ..
+-rw-r--r--  1 runner runner     0 Dec 12 05:56 .nojekyll
+-rw-r--r--  1 runner runner 59348 Dec 12 05:56 LoLBuilds.apk
+-rw-r--r--  1 runner runner    80 Dec 12 05:56 apk.json
+-rw-r--r--  1 runner runner 44311 Dec 12 05:56 app.css
+-rw-r--r--  1 runner runner 62149 Dec 12 05:56 app.js
+drwxr-xr-x  2 runner runner  4096 Dec 12 05:55 data
+-rw-r--r--  1 runner runner 27182 Dec 12 05:56 i18n.js
+-rw-r--r--  1 runner runner 14195 Dec 12 05:56 icon-192.png
+-rw-r--r--  1 runner runner 62900 Dec 12 05:56 icon-512.png
+-rw-r--r--  1 runner runner  6854 Dec 12 05:56 icon.png
+-rw-r--r--  1 runner runner  1379 Dec 12 05:56 index.html
+-rw-r--r--  1 runner runner   485 Dec 12 05:56 manifest.webmanifest
+-rw-r--r--  1 runner runner  2555 Dec 12 05:56 mobile.css
+-rw-r--r--  1 runner runner  3079 Dec 12 05:56 mobile.js
+-rw-r--r--  1 runner runner  4062 Dec 12 05:56 overlay-common.js
+-rw-r--r--  1 runner runner  2983 Dec 12 05:56 overlay-recipes.html
+-rw-r--r--  1 runner runner  4630 Dec 12 05:56 overlay-recipes.js
+-rw-r--r--  1 runner runner  6757 Dec 12 05:56 overlay.html
+-rw-r--r--  1 runner runner 10620 Dec 12 05:56 overlay.js
+-rw-r--r--  1 runner runner  1617 Dec 12 05:56 panel.html
+-rw-r--r--  1 runner runner  3360 Dec 12 05:56 platform.js
+-rw-r--r--  1 runner runner 22357 Dec 12 05:56 tft-tools.js
+-rw-r--r--  1 runner runner 69225 Dec 12 05:56 tft.js
+-rw-r--r--  1 runner runner    41 Dec 12 05:56 version.json
+
+site/data:
+total 2136
+drwxr-xr-x 2 runner runner    4096 Dec 12 05:55 .
+drwxr-xr-x 3 runner runner    4096 Dec 12 05:56 ..
+-rw-r--r-- 1 runner runner     368 Dec 12 05:56 meta.json
+-rw-r--r-- 1 runner runner   14339 Dec 12 05:56 mt-items.json
+-rw-r--r-- 1 runner runner   10744 Dec 12 05:56 mt-traits.json
+-rw-r--r-- 1 runner runner   77929 Dec 12 05:56 mt-uip.json
+-rw-r--r-- 1 runner runner    8625 Dec 12 05:56 mt-units.json
+-rw-r--r-- 1 runner runner   24288 Dec 12 05:56 tft-augs.json
+-rw-r--r-- 1 runner runner 1540510 Dec 12 05:56 tft-comps.json
+-rw-r--r-- 1 runner runner  227705 Dec 12 05:56 tft-static-en_us.json
+-rw-r--r-- 1 runner runner  252422 Dec 12 05:56 tft-static-es_mx.json
