@@ -1,0 +1,17 @@
+2026/12/26 10:12:05 op.gg comps: generation 20261226T053528Z, 52 comps
+2026/12/26 10:12:13 op.gg build-up: 52/52 comps
+2026/12/26 10:12:17 tft static: set 19 from OP.GG (CommunityDragon has set 18)
+2026/12/26 10:12:20 tft static: set 19 from OP.GG (CommunityDragon has set 18)
+{
+ "files": {
+  "mt-items.json": "ok 14221 bytes",
+  "mt-traits.json": "ok 10695 bytes",
+  "mt-uip.json": "ok 77233 bytes",
+  "mt-units.json": "ok 8558 bytes",
+  "tft-augs.json": "ok 27353 bytes",
+  "tft-comps.json": "ok 1438121 bytes",
+  "tft-static-en_us.json": "ok 229534 bytes",
+  "tft-static-es_mx.json": "ok 253206 bytes"
+ },
+ "updated": "2026-12-26T10:12:21Z"
+}
