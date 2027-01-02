@@ -1,0 +1,15 @@
+2027/01/02 06:37:05 op.gg comps: generation 20270102T050502Z, 49 comps
+2027/01/02 06:37:11 op.gg build-up: 49/49 comps
+{
+ "files": {
+  "mt-items.json": "ok 14213 bytes",
+  "mt-traits.json": "ok 10702 bytes",
+  "mt-uip.json": "ok 77190 bytes",
+  "mt-units.json": "ok 8544 bytes",
+  "tft-augs.json": "ok 25690 bytes",
+  "tft-comps.json": "ok 1378089 bytes",
+  "tft-static-en_us.json": "ok 582243 bytes",
+  "tft-static-es_mx.json": "ok 616577 bytes"
+ },
+ "updated": "2027-01-02T06:37:18Z"
+}
